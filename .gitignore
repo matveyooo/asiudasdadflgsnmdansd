@@ -10,3 +10,7 @@ coverage
 /build
 /dist
 .turbo
+
+# local delivery artifacts
+*.tar.gz
+*.bundle
