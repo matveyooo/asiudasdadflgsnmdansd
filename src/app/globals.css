@@ -1,0 +1,99 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+html,
+body {
+  background: #0a0a0c;
+  color: #f5f6fa;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "ss01", "ss02", "cv11";
+}
+
+::selection {
+  background: rgba(224, 26, 36, 0.35);
+  color: #fff;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #1f2029;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2a2b36;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@layer components {
+  .container-pl {
+    @apply mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8;
+  }
+
+  .hairline {
+    @apply border-t border-bg-line;
+  }
+
+  .panel {
+    @apply rounded-xl2 border border-bg-line bg-bg-card/80 backdrop-blur-sm shadow-panel;
+  }
+
+  .panel-soft {
+    @apply rounded-xl border border-bg-line/70 bg-bg-elev;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-md border border-bg-line bg-bg-elev/70 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider text-fg-muted;
+  }
+
+  .kbd {
+    @apply rounded border border-bg-line bg-bg-elev px-1.5 py-0.5 font-mono text-[10px] text-fg-muted;
+  }
+
+  .link {
+    @apply text-fg-muted transition-colors hover:text-fg;
+  }
+
+  .grid-bg {
+    background-image: linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    background-size: 48px 48px;
+    background-position: -1px -1px;
+  }
+
+  .mask-fade-b {
+    mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
+  }
+
+  .text-gradient-brand {
+    background: linear-gradient(135deg, #ff5a63 0%, #e01a24 55%, #880911 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+@layer utilities {
+  .stroke-soft {
+    stroke: rgba(255, 255, 255, 0.06);
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}

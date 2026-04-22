@@ -1,0 +1,308 @@
+// ProloG — esports association database schema.
+// Multi-discipline ready (Game enum); CS2 is the launch game.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  USER
+  PLAYER
+  MANAGER
+  ADMIN
+}
+
+enum Game {
+  CS2
+  DOTA2
+  VALORANT
+  RUST
+}
+
+enum TournamentStatus {
+  DRAFT
+  ANNOUNCED
+  REGISTRATION
+  ONGOING
+  FINISHED
+  CANCELLED
+}
+
+enum TournamentFormat {
+  SINGLE_ELIMINATION
+  DOUBLE_ELIMINATION
+  ROUND_ROBIN
+  SWISS
+}
+
+enum MatchStatus {
+  SCHEDULED
+  LIVE
+  FINISHED
+  WALKOVER
+  CANCELLED
+}
+
+enum TeamMemberRole {
+  CAPTAIN
+  PLAYER
+  SUBSTITUTE
+  COACH
+  MANAGER
+}
+
+enum NewsStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+// ──────────────────────────────────────────────────────────
+// Identity
+// ──────────────────────────────────────────────────────────
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  emailVerified  DateTime?
+  passwordHash   String
+  role           Role     @default(USER)
+  displayName    String
+  avatarUrl      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  lastLoginAt    DateTime?
+
+  player         Player?
+  managedTeams   Team[]          @relation("TeamManager")
+  sessions       Session[]
+  createdNews    News[]          @relation("NewsAuthor")
+  auditLogs      AuditLog[]
+
+  @@index([role])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  userAgent  String?
+  ip         String?
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ──────────────────────────────────────────────────────────
+// Esports domain
+// ──────────────────────────────────────────────────────────
+
+model Player {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  nickname    String   @unique
+  realName    String?
+  country     String   @default("RU")
+  city        String?
+  game        Game     @default(CS2)
+  rating      Int      @default(1000)
+  wins        Int      @default(0)
+  losses      Int      @default(0)
+  kills       Int      @default(0)
+  deaths      Int      @default(0)
+  headshots   Int      @default(0)
+  steamId     String?
+  discordTag  String?
+  bio         String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberships TeamMember[]
+
+  @@index([game, rating])
+  @@index([nickname])
+}
+
+model Team {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  tag         String   @unique
+  logoUrl     String?
+  game        Game     @default(CS2)
+  city        String?
+  country     String   @default("RU")
+  description String?
+  rating      Int      @default(1000)
+  wins        Int      @default(0)
+  losses      Int      @default(0)
+  managerId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  manager     User           @relation("TeamManager", fields: [managerId], references: [id])
+  members     TeamMember[]
+  participations TournamentTeam[]
+  homeMatches Match[]        @relation("HomeTeam")
+  awayMatches Match[]        @relation("AwayTeam")
+
+  @@index([game, rating])
+}
+
+model TeamMember {
+  id        String         @id @default(cuid())
+  teamId    String
+  playerId  String
+  role      TeamMemberRole @default(PLAYER)
+  joinedAt  DateTime       @default(now())
+  leftAt    DateTime?
+
+  team      Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  player    Player         @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, playerId])
+  @@index([playerId])
+}
+
+// ──────────────────────────────────────────────────────────
+// Tournaments
+// ──────────────────────────────────────────────────────────
+
+model Tournament {
+  id             String            @id @default(cuid())
+  slug           String            @unique
+  name           String
+  game           Game              @default(CS2)
+  status         TournamentStatus  @default(DRAFT)
+  format         TournamentFormat  @default(SINGLE_ELIMINATION)
+  description    String?
+  rules          String?
+  coverUrl       String?
+  prizePool      Int               @default(0)
+  currency       String            @default("RUB")
+  teamSize       Int               @default(5)
+  maxTeams       Int               @default(16)
+  city           String?
+  registrationOpensAt  DateTime?
+  registrationClosesAt DateTime?
+  startsAt       DateTime
+  endsAt         DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  participants   TournamentTeam[]
+  matches        Match[]
+
+  @@index([status, startsAt])
+  @@index([game])
+}
+
+model TournamentTeam {
+  id           String   @id @default(cuid())
+  tournamentId String
+  teamId       String
+  seed         Int?
+  placement    Int?
+  registeredAt DateTime @default(now())
+  checkedIn    Boolean  @default(false)
+
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  team         Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, teamId])
+  @@index([teamId])
+}
+
+model Match {
+  id              String      @id @default(cuid())
+  tournamentId    String
+  round           Int
+  // position within round (0-indexed) — determines bracket layout
+  position        Int
+  // link to the next match in the bracket (winner advances there)
+  nextMatchId     String?
+  homeTeamId      String?
+  awayTeamId      String?
+  homeScore       Int         @default(0)
+  awayScore       Int         @default(0)
+  status          MatchStatus @default(SCHEDULED)
+  map             String?
+  scheduledAt     DateTime?
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  winnerTeamId    String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  tournament      Tournament  @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  homeTeam        Team?       @relation("HomeTeam", fields: [homeTeamId], references: [id])
+  awayTeam        Team?       @relation("AwayTeam", fields: [awayTeamId], references: [id])
+  nextMatch       Match?      @relation("BracketLink", fields: [nextMatchId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  feedsInto       Match[]     @relation("BracketLink")
+
+  @@unique([tournamentId, round, position])
+  @@index([status, scheduledAt])
+}
+
+// ──────────────────────────────────────────────────────────
+// News
+// ──────────────────────────────────────────────────────────
+
+model News {
+  id           String     @id @default(cuid())
+  slug         String     @unique
+  title        String
+  excerpt      String
+  body         String
+  coverUrl     String?
+  status       NewsStatus @default(DRAFT)
+  authorId     String
+  publishedAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  author       User       @relation("NewsAuthor", fields: [authorId], references: [id])
+
+  @@index([status, publishedAt])
+}
+
+// ──────────────────────────────────────────────────────────
+// Partners and audit
+// ──────────────────────────────────────────────────────────
+
+model Partner {
+  id        String   @id @default(cuid())
+  name      String
+  url       String?
+  logoUrl   String?
+  tier      Int      @default(1)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
+}
